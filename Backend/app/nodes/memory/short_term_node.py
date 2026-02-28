@@ -9,3 +9,6 @@ class ShortTermMemoryNode(BaseNode):
     fields = []
     input_ports = [{"id": "in", "label": "Input"}]
     output_ports = [{"id": "out", "label": "Checkpointer"}]
+
+    def execute(self, state: dict, config: dict) -> dict:
+        return state  # passthrough, checkpointer handled at compile time

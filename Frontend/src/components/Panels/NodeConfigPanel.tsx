@@ -1,62 +1,101 @@
+import { useEffect } from 'react';
 import { useWorkflowStore } from '../../hooks/useWorkflow';
+import { useSettingsStore, SETTINGS_TO_NODE_FIELDS } from '../../hooks/useSettings';
 import { X, Trash2, Upload, FileText } from 'lucide-react';
 import type { FieldDefinition } from '../../types/nodes';
 import { uploadFile } from '../../api/workflowApi';
 
+/** Check if a node field has a saved global setting. */
+function getSettingsHint(nodeType: string, fieldKey: string, settings: Record<string, string>): string | null {
+  for (const [settingsKey, mapping] of Object.entries(SETTINGS_TO_NODE_FIELDS)) {
+    if (mapping.fieldKey === fieldKey && mapping.nodeTypes.includes(nodeType)) {
+      const val = settings[settingsKey];
+      if (val && !val.startsWith('*')) return 'using saved key';
+      if (val && val.startsWith('*')) return 'saved key set';
+    }
+  }
+  return null;
+}
+
 export default function NodeConfigPanel() {
   const { nodes, selectedNodeId, setSelectedNodeId, updateNodeConfig, deleteNode } = useWorkflowStore();
+  const { settings, loaded, fetchSettings } = useSettingsStore();
   const node = nodes.find((n) => n.id === selectedNodeId);
+
+  useEffect(() => {
+    if (!loaded) fetchSettings();
+  }, [loaded, fetchSettings]);
 
   if (!node) return null;
 
   const { data } = node;
+  const nodeType = data.node_type as string;
   const fields: FieldDefinition[] = (data.fields as FieldDefinition[]) ?? [];
   const config = data.config ?? {};
+  const settingsMap = settings as unknown as Record<string, string>;
 
   const handleChange = (key: string, value: any) => {
     updateNodeConfig(node.id, { [key]: value });
   };
 
   return (
-    <aside className="w-80 h-full bg-white border-l border-gray-200 flex flex-col">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+    <aside className="w-72 h-full bg-[#0c0f18] border-l border-slate-800/60 flex flex-col shrink-0">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/60">
         <div>
-          <h3 className="text-sm font-semibold text-gray-800">{data.label}</h3>
-          <span className="text-xs text-gray-500">{data.node_type}</span>
+          <h3 className="text-sm font-semibold text-slate-200">{data.label}</h3>
+          <span className="text-[10px] text-slate-500 font-mono">{data.node_type}</span>
         </div>
-        <button onClick={() => setSelectedNodeId(null)} className="text-gray-400 hover:text-gray-700">
-          <X size={16} />
+        <button
+          onClick={() => setSelectedNodeId(null)}
+          className="text-slate-500 hover:text-slate-300 transition-colors"
+        >
+          <X size={15} />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {fields.map((field) => (
-          <div key={field.key}>
-            <label className="block text-xs text-gray-500 mb-1">{field.label}</label>
-            {renderField(field, config[field.key], handleChange)}
-          </div>
-        ))}
+      {/* Fields */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-3 dark-scroll">
+        {fields.map((field) => {
+          const hint = getSettingsHint(nodeType, field.key, settingsMap);
+          return (
+            <div key={field.key}>
+              <label className="block text-[10px] text-slate-500 mb-1 font-medium uppercase tracking-wider">
+                {field.label}
+              </label>
+              {renderField(field, config[field.key], handleChange)}
+              {hint && !config[field.key] && (
+                <p className="text-[10px] text-cyan-500/70 mt-0.5 flex items-center gap-1">
+                  <span className="w-1 h-1 rounded-full bg-cyan-400 inline-block" />
+                  {hint}
+                </p>
+              )}
+            </div>
+          );
+        })}
 
         {fields.length === 0 && (
-          <p className="text-sm text-gray-400">No configuration options for this node.</p>
+          <p className="text-xs text-slate-600 py-4 text-center">No configuration options.</p>
         )}
       </div>
 
+      {/* Execution output */}
       {data.executionOutput && (
-        <div className="border-t border-gray-200 p-4">
-          <h4 className="text-xs font-semibold text-gray-500 mb-2">Output</h4>
-          <pre className="text-xs text-gray-700 bg-gray-100 rounded-lg p-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">
+        <div className="border-t border-slate-800/60 p-3">
+          <h4 className="text-[10px] font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">Output</h4>
+          <pre className="text-[11px] text-slate-300 bg-slate-800/50 rounded-md p-2 max-h-36 overflow-auto whitespace-pre-wrap break-words font-mono dark-scroll">
             {JSON.stringify(data.executionOutput, null, 2)}
           </pre>
         </div>
       )}
 
-      <div className="border-t border-gray-200 p-4">
+      {/* Delete */}
+      <div className="border-t border-slate-800/60 p-3">
         <button
           onClick={() => deleteNode(node.id)}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-sm font-medium transition-colors border border-red-200"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-red-500/8 hover:bg-red-500/15 text-red-400 text-xs font-medium transition-colors border border-red-500/20"
         >
-          <Trash2 size={14} />
+          <Trash2 size={13} />
           Delete Node
         </button>
       </div>
@@ -65,7 +104,8 @@ export default function NodeConfigPanel() {
 }
 
 function renderField(field: FieldDefinition, value: any, onChange: (key: string, val: any) => void) {
-  const inputClass = 'w-full bg-gray-50 text-gray-800 text-sm px-3 py-1.5 rounded-lg border border-gray-300 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500';
+  const inputClass =
+    'w-full bg-slate-800/50 text-slate-200 text-xs px-3 py-1.5 rounded-md border border-slate-700/50 outline-none focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/20 placeholder:text-slate-600 transition-colors';
 
   switch (field.type) {
     case 'select':
@@ -86,7 +126,7 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
         <textarea
           value={value ?? field.default ?? ''}
           onChange={(e) => onChange(field.key, e.target.value)}
-          rows={4}
+          rows={3}
           className={inputClass + ' resize-y'}
         />
       );
@@ -101,9 +141,11 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
             step={field.step ?? 0.1}
             value={value ?? field.default ?? 0}
             onChange={(e) => onChange(field.key, parseFloat(e.target.value))}
-            className="flex-1 accent-indigo-600"
+            className="flex-1 accent-indigo-500"
           />
-          <span className="text-xs text-gray-600 w-10 text-right">{value ?? field.default ?? 0}</span>
+          <span className="text-[11px] text-slate-400 w-10 text-right font-mono">
+            {value ?? field.default ?? 0}
+          </span>
         </div>
       );
 
@@ -128,8 +170,8 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
       return (
         <div className="space-y-1.5">
           {displayName && (
-            <div className="flex items-center gap-2 px-2 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700">
-              <FileText size={12} />
+            <div className="flex items-center gap-2 px-2 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-md text-[11px] text-emerald-400">
+              <FileText size={11} />
               <span className="truncate flex-1">{displayName}</span>
               <button
                 type="button"
@@ -137,14 +179,14 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
                   onChange(field.key, null);
                   onChange('source', '');
                 }}
-                className="text-emerald-400 hover:text-red-500"
+                className="text-emerald-500/60 hover:text-red-400"
               >
-                <X size={12} />
+                <X size={11} />
               </button>
             </div>
           )}
-          <label className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg border-2 border-dashed border-gray-300 hover:border-indigo-400 cursor-pointer text-xs text-gray-500 hover:text-indigo-600 transition-colors`}>
-            <Upload size={14} />
+          <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-dashed border-slate-700/60 hover:border-indigo-500/40 cursor-pointer text-[11px] text-slate-500 hover:text-indigo-400 transition-colors">
+            <Upload size={13} />
             {displayName ? 'Replace file' : 'Choose file'}
             <input
               type="file"
@@ -156,7 +198,6 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
                 try {
                   const result = await uploadFile(file);
                   onChange(field.key, { filename: result.filename, path: result.path });
-                  // Also set 'source' to the server path so the executor can find it
                   onChange('source', result.path);
                 } catch (err) {
                   console.error('Upload failed:', err);
@@ -171,7 +212,7 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
     case 'dynamic_list': {
       const items: string[] = Array.isArray(value) ? value : (field.default ?? []);
       return (
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           {items.map((item, idx) => (
             <div key={idx} className="flex items-center gap-1">
               <input
@@ -188,7 +229,7 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
               <button
                 type="button"
                 onClick={() => onChange(field.key, items.filter((_, i) => i !== idx))}
-                className="text-red-400 hover:text-red-600 text-sm px-1"
+                className="text-slate-600 hover:text-red-400 text-sm px-1 transition-colors"
               >
                 &times;
               </button>
@@ -197,7 +238,7 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
           <button
             type="button"
             onClick={() => onChange(field.key, [...items, ''])}
-            className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+            className="text-[10px] text-indigo-400 hover:text-indigo-300 font-medium transition-colors"
           >
             + Add item
           </button>

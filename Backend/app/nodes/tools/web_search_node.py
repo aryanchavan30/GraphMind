@@ -13,3 +13,21 @@ class WebSearchNode(BaseNode):
     ]
     input_ports = [{"id": "in", "label": "Query"}]
     output_ports = [{"id": "out", "label": "Tool"}]
+
+    def execute(self, state: dict, config: dict) -> dict:
+        from langchain_core.messages import AIMessage
+        return {
+            "messages": [AIMessage(content="[Web search tool: connect to an agent node]")],
+            "current_output": "Web search placeholder",
+        }
+
+    def generate_code(self, node_id: str, config: dict) -> dict:
+        safe_id = node_id.replace("-", "_")
+        return {
+            "imports": set(),
+            "code": f"""
+def {safe_id}(state):
+    return state
+""",
+            "registration": f'graph.add_node("{node_id}", {safe_id})',
+        }

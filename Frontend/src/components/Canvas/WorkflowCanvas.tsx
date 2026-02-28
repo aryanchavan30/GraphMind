@@ -130,7 +130,6 @@ export default function WorkflowCanvas() {
     if (contextMenu.type === 'node') {
       deleteNode(contextMenu.id);
     } else {
-      // Remove the edge
       const store = useWorkflowStore.getState();
       useWorkflowStore.setState({
         edges: store.edges.filter((e) => e.id !== contextMenu.id),
@@ -141,7 +140,6 @@ export default function WorkflowCanvas() {
 
   const handleContextDisconnect = useCallback(() => {
     if (!contextMenu || contextMenu.type !== 'node') return;
-    // Remove all edges connected to this node
     const store = useWorkflowStore.getState();
     useWorkflowStore.setState({
       edges: store.edges.filter((e) => e.source !== contextMenu.id && e.target !== contextMenu.id),
@@ -167,19 +165,24 @@ export default function WorkflowCanvas() {
         nodeTypes={nodeComponentTypes}
         deleteKeyCode={['Backspace', 'Delete']}
         fitView
-        className="bg-gray-50"
+        className="!bg-[#0a0d14]"
         defaultEdgeOptions={{
           animated: true,
           style: { stroke: '#6366f1', strokeWidth: 2 },
           markerEnd: { type: MarkerType.ArrowClosed, color: '#6366f1', width: 20, height: 20 },
         }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#d1d5db" />
-        <Controls className="!bg-white !border-gray-200 !rounded-lg !shadow-md" />
+        <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="#1e293b" />
+        <Controls
+          className="!bg-slate-900/90 !border-slate-700/50 !rounded-lg !shadow-xl"
+          style={{
+            button: { backgroundColor: '#0f172a', borderColor: '#334155', color: '#94a3b8' },
+          } as any}
+        />
         <MiniMap
-          className="!bg-white !border-gray-200 !rounded-lg !shadow-md"
+          className="!bg-slate-900/80 !border-slate-700/50 !rounded-lg"
           nodeColor="#6366f1"
-          maskColor="rgba(0,0,0,0.1)"
+          maskColor="rgba(0,0,0,0.4)"
         />
       </ReactFlow>
 

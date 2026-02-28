@@ -49,16 +49,20 @@ async def health():
 
 
 # Router imports
+from app.auth.routes import router as auth_router  # noqa: E402
 from app.api.workflows import router as workflows_router  # noqa: E402
 from app.api.nodes import router as nodes_router  # noqa: E402
 from app.api.execute import router as execute_router  # noqa: E402
 from app.api.export import router as export_router  # noqa: E402
 from app.api.templates import router as templates_router  # noqa: E402
 from app.api.upload import router as upload_router  # noqa: E402
+from app.api.settings import router as settings_router  # noqa: E402
 
+app.include_router(auth_router, prefix="/api")
 app.include_router(workflows_router, prefix="/api")
 app.include_router(nodes_router, prefix="/api")
 app.include_router(execute_router)
 app.include_router(export_router)
 app.include_router(templates_router)
 app.include_router(upload_router)
+app.include_router(settings_router, prefix="/api")

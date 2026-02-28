@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, FolderOpen, LayoutGrid, Trash2, FileCode } from 'lucide-react';
+import { Plus, FolderOpen, Trash2, FileCode, Search } from 'lucide-react';
 import NodePanel from './NodePanel';
 import { useWorkflowStore } from '../../hooks/useWorkflow';
 import { fetchNodes, fetchWorkflows, createWorkflow, deleteWorkflow, fetchTemplates, loadTemplate } from '../../api/workflowApi';
@@ -14,6 +14,7 @@ export default function Sidebar({ onLoadWorkflow }: Props) {
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [templates, setTemplates] = useState<{ id: string; name: string; description: string }[]>([]);
   const [tab, setTab] = useState<'nodes' | 'workflows' | 'templates'>('nodes');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     fetchNodes().then(setNodeTypes).catch(console.error);
@@ -51,75 +52,92 @@ export default function Sidebar({ onLoadWorkflow }: Props) {
     }
   };
 
+  const filteredNodes = search
+    ? nodeTypes.filter((nt) => nt.display_name.toLowerCase().includes(search.toLowerCase()))
+    : nodeTypes;
+
   return (
-    <aside className="w-64 h-full bg-white border-r border-gray-200 flex flex-col">
-      <div className="px-4 py-3 border-b border-gray-200 flex items-center gap-2">
-        <LayoutGrid size={20} className="text-indigo-600" />
-        <span className="font-bold text-sm text-gray-800">Workflow Builder</span>
+    <aside className="w-60 h-full bg-[#0c0f18] border-r border-slate-800/60 flex flex-col shrink-0">
+      {/* Search */}
+      <div className="px-3 pt-3 pb-2">
+        <div className="relative">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-600" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search nodes..."
+            className="w-full pl-8 pr-3 py-1.5 bg-slate-800/40 border border-slate-700/40 rounded-md text-xs text-slate-300 placeholder:text-slate-600 outline-none focus:border-indigo-500/50 transition-colors"
+          />
+        </div>
       </div>
 
-      <div className="flex border-b border-gray-200">
-        <button
-          onClick={() => setTab('nodes')}
-          className={`flex-1 text-xs py-2 font-medium ${tab === 'nodes' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}
-        >
-          Nodes
-        </button>
-        <button
-          onClick={() => setTab('workflows')}
-          className={`flex-1 text-xs py-2 font-medium ${tab === 'workflows' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}
-        >
-          Workflows
-        </button>
-        <button
-          onClick={() => setTab('templates')}
-          className={`flex-1 text-xs py-2 font-medium ${tab === 'templates' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}
-        >
-          Templates
-        </button>
+      {/* Tabs */}
+      <div className="flex border-b border-slate-800/60 px-2">
+        {(['nodes', 'workflows', 'templates'] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`flex-1 text-[10px] py-2 font-medium uppercase tracking-wider transition-colors ${
+              tab === t
+                ? 'text-indigo-400 border-b-2 border-indigo-500'
+                : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2">
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto p-2 dark-scroll">
         {tab === 'nodes' ? (
-          <NodePanel nodeTypes={nodeTypes} />
+          <NodePanel nodeTypes={search ? filteredNodes : nodeTypes} />
         ) : tab === 'templates' ? (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {templates.map((tpl) => (
               <div
                 key={tpl.id}
-                className="flex items-start gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 text-sm text-gray-700 cursor-pointer border border-gray-200"
+                className="flex items-start gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-800/50 text-xs text-slate-300 cursor-pointer border border-slate-800/40 hover:border-slate-700/60 transition-colors"
                 onClick={() => handleLoadTemplate(tpl.id)}
               >
-                <FileCode size={16} className="text-indigo-500 shrink-0 mt-0.5" />
+                <FileCode size={14} className="text-indigo-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-medium">{tpl.name}</div>
-                  <div className="text-xs text-gray-500">{tpl.description}</div>
+                  <div className="font-medium text-slate-200">{tpl.name}</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">{tpl.description}</div>
                 </div>
               </div>
             ))}
             {templates.length === 0 && (
-              <p className="text-sm text-gray-400 text-center py-4">No templates available</p>
+              <p className="text-[11px] text-slate-600 text-center py-6">No templates available</p>
             )}
           </div>
         ) : (
-          <div className="space-y-2">
-            <button onClick={handleNew} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">
-              <Plus size={16} />
+          <div className="space-y-1.5">
+            <button
+              onClick={handleNew}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 hover:bg-indigo-500/20 text-indigo-400 text-xs font-medium transition-colors"
+            >
+              <Plus size={14} />
               New Workflow
             </button>
             {workflows.map((wf) => (
               <div
                 key={wf.id}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 text-sm text-gray-700 group cursor-pointer ${workflowId === wf.id ? 'bg-indigo-50 text-indigo-700' : ''}`}
+                className={`flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-800/50 text-xs group cursor-pointer transition-colors ${
+                  workflowId === wf.id
+                    ? 'bg-indigo-500/10 text-indigo-300 border border-indigo-500/20'
+                    : 'text-slate-400 border border-transparent'
+                }`}
                 onClick={() => onLoadWorkflow(wf)}
               >
-                <FolderOpen size={14} className="text-gray-400 shrink-0" />
+                <FolderOpen size={13} className="text-slate-500 shrink-0" />
                 <span className="truncate flex-1">{wf.name}</span>
                 <button
                   onClick={(e) => handleDelete(e, wf.id)}
-                  className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 shrink-0 transition-opacity"
+                  className="opacity-0 group-hover:opacity-100 text-slate-600 hover:text-red-400 shrink-0 transition-all"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={12} />
                 </button>
               </div>
             ))}

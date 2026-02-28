@@ -1,4 +1,5 @@
 from app.nodes.base import BaseNode
+from app.core.model_utils import build_chat_model, model_import_and_init
 
 
 class RAGChainNode(BaseNode):
@@ -19,3 +20,39 @@ class RAGChainNode(BaseNode):
     ]
     input_ports = [{"id": "in", "label": "Input"}]
     output_ports = [{"id": "out", "label": "Output"}]
+
+    def execute(self, state: dict, config: dict) -> dict:
+        from langchain_core.messages import HumanMessage
+        provider = config.get("provider", "groq")
+        template = config.get("promptTemplate",
+            "Use the following context to answer the question.\n\nContext:\n{context}\n\nQuestion:\n{question}\n\nAnswer:")
+        context = state.get("data", {}).get("retrieved_context", "")
+        question = ""
+        msgs = state.get("messages", [])
+        if msgs:
+            question = msgs[-1].content if hasattr(msgs[-1], "content") else str(msgs[-1])
+        prompt_text = template.replace("{context}", context).replace("{question}", question)
+        llm = build_chat_model(provider, config)
+        response = llm.invoke([HumanMessage(content=prompt_text)])
+        return {"messages": [response], "current_output": response.content}
+
+    def generate_code(self, node_id: str, config: dict) -> dict:
+        safe_id = node_id.replace("-", "_")
+        provider = config.get("provider", "groq")
+        template = config.get("promptTemplate", "Context:\\n{context}\\n\\nQuestion:\\n{question}\\n\\nAnswer:")
+        imp, init = model_import_and_init(provider, config)
+        return {
+            "imports": {imp},
+            "code": f"""
+{safe_id}_llm = {init}
+
+def {safe_id}(state):
+    template = {repr(template)}
+    context = state.get("data", {{}}).get("retrieved_context", "")
+    question = state["messages"][-1].content if state["messages"] else ""
+    prompt = template.replace("{{context}}", context).replace("{{question}}", question)
+    response = {safe_id}_llm.invoke([HumanMessage(content=prompt)])
+    return {{"messages": [response], "current_output": response.content}}
+""",
+            "registration": f'graph.add_node("{node_id}", {safe_id})',
+        }

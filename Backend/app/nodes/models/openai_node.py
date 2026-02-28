@@ -1,4 +1,5 @@
 from app.nodes.base import BaseNode
+from app.core.model_utils import build_chat_model, model_import_and_init
 
 
 class ChatOpenAINode(BaseNode):
@@ -15,3 +16,28 @@ class ChatOpenAINode(BaseNode):
     ]
     input_ports = [{"id": "in", "label": "Input"}]
     output_ports = [{"id": "out", "label": "Output"}]
+
+    def execute(self, state: dict, config: dict) -> dict:
+        from langchain_core.messages import SystemMessage
+        model = build_chat_model("openai", config)
+        system_prompt = config.get("systemPrompt", "You are a helpful assistant.")
+        msgs = [SystemMessage(content=system_prompt)] + state["messages"]
+        response = model.invoke(msgs)
+        return {"messages": [response], "current_output": response.content}
+
+    def generate_code(self, node_id: str, config: dict) -> dict:
+        safe_id = node_id.replace("-", "_")
+        imp, init = model_import_and_init("openai", config)
+        system_prompt = config.get("systemPrompt", "You are a helpful assistant.")
+        return {
+            "imports": {imp},
+            "code": f"""
+{safe_id}_model = {init}
+
+def {safe_id}(state):
+    msgs = [SystemMessage(content={repr(system_prompt)})] + state["messages"]
+    response = {safe_id}_model.invoke(msgs)
+    return {{"messages": [response], "current_output": response.content}}
+""",
+            "registration": f'graph.add_node("{node_id}", {safe_id})',
+        }

@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.db.models import User
+from app.auth.dependencies import get_current_user
 
 router = APIRouter()
 
@@ -184,12 +186,12 @@ TEMPLATES = {
 
 
 @router.get("/api/templates")
-async def list_templates():
+async def list_templates(user: User = Depends(get_current_user)):
     return [{"id": t["id"], "name": t["name"], "description": t["description"]} for t in TEMPLATES.values()]
 
 
 @router.get("/api/templates/{template_id}")
-async def get_template(template_id: str):
+async def get_template(template_id: str, user: User = Depends(get_current_user)):
     tpl = TEMPLATES.get(template_id)
     if not tpl:
         from fastapi import HTTPException

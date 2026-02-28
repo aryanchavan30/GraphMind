@@ -4,14 +4,14 @@ import type { NodeTypeDefinition } from '../../types/nodes';
 import { CATEGORY_COLORS } from '../../types/nodes';
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
-  io: <FileInput size={14} />,
-  models: <Brain size={14} />,
-  agents: <Bot size={14} />,
-  memory: <HardDrive size={14} />,
-  tools: <Wrench size={14} />,
-  custom: <Database size={14} />,
-  rag: <Library size={14} />,
-  classifiers: <GitBranch size={14} />,
+  io: <FileInput size={12} />,
+  models: <Brain size={12} />,
+  agents: <Bot size={12} />,
+  memory: <HardDrive size={12} />,
+  tools: <Wrench size={12} />,
+  custom: <Database size={12} />,
+  rag: <Library size={12} />,
+  classifiers: <GitBranch size={12} />,
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -49,7 +49,7 @@ export default function NodePanel({ nodeTypes }: Props) {
   );
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-0.5">
       {sortedCategories.map((cat) => {
         const items = grouped[cat];
         if (!items) return null;
@@ -57,23 +57,26 @@ export default function NodePanel({ nodeTypes }: Props) {
         <div key={cat}>
           <button
             onClick={() => setCollapsed((p) => ({ ...p, [cat]: !p[cat] }))}
-            className="flex items-center gap-2 w-full text-left px-2 py-1.5 rounded-lg hover:bg-gray-100 text-xs font-semibold uppercase tracking-wider"
-            style={{ color: CATEGORY_COLORS[cat] ?? '#666' }}
+            className="flex items-center gap-1.5 w-full text-left px-2 py-1.5 rounded-md hover:bg-slate-800/40 text-[10px] font-semibold uppercase tracking-wider transition-colors"
+            style={{ color: CATEGORY_COLORS[cat] ?? '#64748b' }}
           >
-            {collapsed[cat] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+            {collapsed[cat] ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
             {CATEGORY_ICONS[cat]}
             {CATEGORY_LABELS[cat] ?? cat}
           </button>
           {!collapsed[cat] && (
-            <div className="ml-2 space-y-0.5">
+            <div className="ml-1 space-y-px">
               {items.map((nt) => (
                 <div
                   key={nt.node_type}
                   draggable
                   onDragStart={(e) => onDragStart(e, nt)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-grab hover:bg-gray-100 text-sm text-gray-700 transition-colors active:cursor-grabbing"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-md cursor-grab hover:bg-slate-800/50 text-xs text-slate-400 hover:text-slate-200 transition-colors active:cursor-grabbing"
                 >
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[nt.category] }} />
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: CATEGORY_COLORS[nt.category] }}
+                  />
                   {nt.display_name}
                 </div>
               ))}

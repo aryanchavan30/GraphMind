@@ -1,13 +1,15 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from typing import Any
 from app.nodes.registry import get_all_nodes
+from app.db.models import User
+from app.auth.dependencies import get_current_user
 
 router = APIRouter()
 
 
 @router.get("/nodes")
-async def list_nodes():
+async def list_nodes(user: User = Depends(get_current_user)):
     return get_all_nodes()
 
 
@@ -17,7 +19,7 @@ class ValidateRequest(BaseModel):
 
 
 @router.post("/validate")
-async def validate_graph(req: ValidateRequest):
+async def validate_graph(req: ValidateRequest, user: User = Depends(get_current_user)):
     """Validate graph structure without running it."""
     errors: list[str] = []
     node_ids = set()
