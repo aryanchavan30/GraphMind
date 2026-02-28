@@ -12,6 +12,8 @@ export interface UserSettings {
   mysql_user: string;
   mysql_password: string;
   mysql_database: string;
+  langsmith_api_key: string;
+  langsmith_project: string;
 }
 
 const EMPTY_SETTINGS: UserSettings = {
@@ -25,12 +27,14 @@ const EMPTY_SETTINGS: UserSettings = {
   mysql_user: '',
   mysql_password: '',
   mysql_database: '',
+  langsmith_api_key: '',
+  langsmith_project: '',
 };
 
 // Map of settings keys to node config field keys
 export const SETTINGS_TO_NODE_FIELDS: Record<string, { nodeTypes: string[]; fieldKey: string }> = {
-  openai_api_key: { nodeTypes: ['chat_openai', 'rag_chain', 'embeddings', 'react_agent'], fieldKey: 'apiKey' },
-  groq_api_key: { nodeTypes: ['chat_groq'], fieldKey: 'apiKey' },
+  openai_api_key: { nodeTypes: ['chat_openai', 'rag_chain', 'embeddings', 'react_agent', 'structured_output'], fieldKey: 'apiKey' },
+  groq_api_key: { nodeTypes: ['chat_groq', 'guardrails', 'intent_classifier', 'agent_router'], fieldKey: 'apiKey' },
   tavily_api_key: { nodeTypes: ['tool_web_search'], fieldKey: 'apiKey' },
   ollama_base_url: { nodeTypes: ['chat_ollama'], fieldKey: 'baseUrl' },
   postgres_connection_string: { nodeTypes: ['postgres_query'], fieldKey: 'connectionString' },

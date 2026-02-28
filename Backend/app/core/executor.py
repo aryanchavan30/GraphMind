@@ -4,6 +4,7 @@ node/edge JSON and streams execution via callbacks.
 """
 
 import operator
+import os
 import uuid
 from typing import Any, Annotated, TypedDict, Callable  # Any used in return types
 from langgraph.graph import StateGraph, START, END
@@ -16,9 +17,9 @@ from app.nodes.registry import get_node
 def _settings_defaults(node_type: str, settings: dict) -> dict:
     """Map global user settings to node config keys as fallback defaults."""
     defaults = {}
-    if node_type in ("chat_openai", "rag_chain"):
+    if node_type in ("chat_openai", "rag_chain", "structured_output"):
         defaults["apiKey"] = settings.get("openai_api_key", "")
-    if node_type == "chat_groq":
+    if node_type in ("chat_groq", "guardrails", "intent_classifier", "agent_router"):
         defaults["apiKey"] = settings.get("groq_api_key", "")
     if node_type == "chat_ollama":
         defaults["baseUrl"] = settings.get("ollama_base_url", "http://localhost:11434")
@@ -62,7 +63,7 @@ class State(TypedDict):
 
 # ── Graph builder ────────────────────────────────────────────────────────────
 
-def build_graph(graph_data: dict, user_settings: dict | None = None) -> Any:
+def build_graph(graph_data: dict, user_settings: dict | None = None, checkpointer: Any = None) -> Any:
     """
     Build a compiled LangGraph StateGraph from the visual node/edge JSON.
     Uses the plugin architecture: each node class defines its own execute().
@@ -188,7 +189,7 @@ def build_graph(graph_data: dict, user_settings: dict | None = None) -> Any:
             "Workflow has no Input node. Add an Input node and connect it to the first step."
         )
 
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 # ── Execute ──────────────────────────────────────────────────────────────────
@@ -213,17 +214,38 @@ async def execute_workflow(
     on_node_start: Callable | None = None,
     on_node_complete: Callable | None = None,
     on_node_error: Callable | None = None,
+    on_token: Callable | None = None,
     user_id: uuid.UUID | None = None,
+    recursion_limit: int = 25,
+    thread_id: str | None = None,
 ) -> dict[str, Any]:
     """
     Build a LangGraph StateGraph from graph_data, run it with astream(),
-    and send per-node callbacks.
+    and send per-node callbacks. Supports checkpointing via thread_id.
     """
     user_settings = {}
     if user_id:
         user_settings = await _fetch_user_settings(user_id)
 
-    compiled_graph = build_graph(graph_data, user_settings=user_settings)
+    # ── LangSmith observability ─────────────────────────────────────────
+    _langsmith_env_keys = ("LANGCHAIN_TRACING_V2", "LANGCHAIN_API_KEY", "LANGCHAIN_PROJECT")
+    _prev_env = {k: os.environ.get(k) for k in _langsmith_env_keys}
+    langsmith_key = user_settings.get("langsmith_api_key", "")
+    if langsmith_key:
+        os.environ["LANGCHAIN_TRACING_V2"] = "true"
+        os.environ["LANGCHAIN_API_KEY"] = langsmith_key
+        os.environ["LANGCHAIN_PROJECT"] = user_settings.get("langsmith_project", "") or "graphmind"
+
+    # ── Checkpointing ──────────────────────────────────────────────────
+    checkpointer = None
+    if thread_id:
+        try:
+            from app.core.checkpointer import get_checkpointer
+            checkpointer = await get_checkpointer()
+        except Exception:
+            pass  # Fall back to no checkpointing if setup fails
+
+    compiled_graph = build_graph(graph_data, user_settings=user_settings, checkpointer=checkpointer)
 
     initial_state: State = {
         "messages": [HumanMessage(content=user_input.get("text", ""))],
@@ -234,21 +256,46 @@ async def execute_workflow(
     final_output = ""
 
     try:
-        async for event in compiled_graph.astream(initial_state):
-            for node_id, node_output in event.items():
-                if on_node_start:
-                    await on_node_start(node_id)
+        run_config = {"recursion_limit": recursion_limit}
+        if thread_id:
+            run_config["configurable"] = {"thread_id": thread_id}
 
-                if isinstance(node_output, dict):
-                    current = node_output.get("current_output", "")
-                    if current:
-                        final_output = current
+        async for stream_type, chunk in compiled_graph.astream(
+            initial_state,
+            stream_mode=["updates", "messages"],
+            config=run_config,
+        ):
+            if stream_type == "messages":
+                # Token-level streaming: chunk is (AIMessageChunk, metadata)
+                msg_chunk, metadata = chunk
+                if hasattr(msg_chunk, "content") and msg_chunk.content:
+                    if on_token:
+                        await on_token(
+                            metadata.get("langgraph_node", ""),
+                            msg_chunk.content,
+                        )
+            elif stream_type == "updates":
+                for node_id, node_output in chunk.items():
+                    if on_node_start:
+                        await on_node_start(node_id)
 
-                    if on_node_complete:
-                        await on_node_complete(node_id, {"text": current})
+                    if isinstance(node_output, dict):
+                        current = node_output.get("current_output", "")
+                        if current:
+                            final_output = current
+
+                        if on_node_complete:
+                            await on_node_complete(node_id, {"text": current})
     except Exception as e:
         if on_node_error:
             await on_node_error("graph", str(e))
         raise
+    finally:
+        # Restore previous env state to avoid leaking between users
+        for k in _langsmith_env_keys:
+            if _prev_env[k] is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = _prev_env[k]
 
     return {"text": final_output}

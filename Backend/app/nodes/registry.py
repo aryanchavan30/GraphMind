@@ -4,11 +4,17 @@ from app.nodes.io.output_node import OutputNode
 from app.nodes.models.openai_node import ChatOpenAINode
 from app.nodes.models.groq_node import ChatGroqNode
 from app.nodes.models.ollama_node import ChatOllamaNode
+from app.nodes.models.structured_output_node import StructuredOutputNode
 from app.nodes.agents.react_agent_node import ReActAgentNode
+from app.nodes.agents.router_node import RouterNode
 from app.nodes.memory.short_term_node import ShortTermMemoryNode
+from app.nodes.memory.long_term_node import LongTermMemoryNode
 from app.nodes.tools.web_search_node import WebSearchNode
+from app.nodes.tools.custom_tool_node import CustomToolNode
+from app.nodes.tools.mcp_tool_node import MCPToolNode
 from app.nodes.custom.postgres_node import PostgresQueryNode
 from app.nodes.custom.mysql_node import MySQLQueryNode
+from app.nodes.custom.guardrails_node import GuardrailsNode
 from app.nodes.rag.document_loader_node import DocumentLoaderNode
 from app.nodes.rag.text_splitter_node import TextSplitterNode
 from app.nodes.rag.embeddings_node import EmbeddingsNode
@@ -32,11 +38,17 @@ _register(OutputNode)
 _register(ChatOpenAINode)
 _register(ChatGroqNode)
 _register(ChatOllamaNode)
+_register(StructuredOutputNode)
 _register(ReActAgentNode)
+_register(RouterNode)
 _register(ShortTermMemoryNode)
+_register(LongTermMemoryNode)
 _register(WebSearchNode)
+_register(CustomToolNode)
+_register(MCPToolNode)
 _register(PostgresQueryNode)
 _register(MySQLQueryNode)
+_register(GuardrailsNode)
 _register(DocumentLoaderNode)
 _register(TextSplitterNode)
 _register(EmbeddingsNode)

@@ -25,6 +25,7 @@ export default function EditorPage() {
     workflowId, selectedNodeId,
     setWorkflow, setNodeTypes, setIsExecuting,
     setNodeExecutionStatus, setExecutionOutput, resetExecutionState,
+    appendToken,
   } = useWorkflowStore();
 
   // Load node types on mount
@@ -66,7 +67,7 @@ export default function EditorPage() {
     }
   }, [workflowId]);
 
-  const handleRun = useCallback(async (input: string) => {
+  const handleRun = useCallback(async (input: string, recursionLimit?: number) => {
     if (!workflowId) return;
 
     // Auto-save before execution so the backend has the latest graph_data
@@ -81,12 +82,15 @@ export default function EditorPage() {
     wsRef.current = ws;
 
     ws.onopen = () => {
-      ws.send(JSON.stringify({ input: { text: input } }));
+      ws.send(JSON.stringify({ input: { text: input }, recursion_limit: recursionLimit ?? 25 }));
     };
 
     ws.onmessage = (evt) => {
       const msg: WsMessage = JSON.parse(evt.data);
       switch (msg.type) {
+        case 'token':
+          if (msg.node_id && msg.token) appendToken(msg.node_id, msg.token);
+          break;
         case 'node_start':
           if (msg.node_id) setNodeExecutionStatus(msg.node_id, 'running');
           break;

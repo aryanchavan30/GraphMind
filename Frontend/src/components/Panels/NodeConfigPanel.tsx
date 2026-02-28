@@ -246,6 +246,33 @@ function renderField(field: FieldDefinition, value: any, onChange: (key: string,
       );
     }
 
+    case 'json': {
+      const strVal = typeof value === 'string' ? value : JSON.stringify(value ?? '', null, 2);
+      let isValidJson = true;
+      try { if (strVal.trim()) JSON.parse(strVal); } catch { isValidJson = false; }
+      return (
+        <textarea
+          value={strVal}
+          onChange={(e) => onChange(field.key, e.target.value)}
+          rows={5}
+          placeholder={field.placeholder}
+          className={inputClass + ' resize-y font-mono text-[11px] ' + (strVal.trim() && !isValidJson ? '!border-red-500/60' : '')}
+        />
+      );
+    }
+
+    case 'code':
+      return (
+        <textarea
+          value={value ?? field.default ?? ''}
+          onChange={(e) => onChange(field.key, e.target.value)}
+          rows={8}
+          placeholder={field.placeholder ?? 'def run(input: str) -> str:\n    return input'}
+          className={inputClass + ' resize-y font-mono text-[11px] leading-relaxed'}
+          spellCheck={false}
+        />
+      );
+
     case 'text':
     default:
       return (

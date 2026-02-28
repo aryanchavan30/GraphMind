@@ -23,8 +23,9 @@ export interface WorkflowExecution {
 }
 
 export interface WsMessage {
-  type: 'node_start' | 'node_complete' | 'node_error' | 'execution_complete' | 'execution_error' | 'error';
+  type: 'node_start' | 'node_complete' | 'node_error' | 'execution_complete' | 'execution_error' | 'error' | 'token';
   node_id?: string;
   output?: Record<string, any>;
   error?: string;
+  token?: string;
 }

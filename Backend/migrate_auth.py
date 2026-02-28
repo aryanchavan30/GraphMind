@@ -152,6 +152,32 @@ async def migrate():
         else:
             print("[EXISTS]  user_settings")
 
+        # ── 8. workflow_executions.thread_id column ─────────────────
+        if not await _col_exists(conn, "workflow_executions", "thread_id"):
+            await conn.execute(text(
+                "ALTER TABLE workflow_executions ADD COLUMN thread_id VARCHAR(255);"
+            ))
+            print("[ADDED]   workflow_executions.thread_id")
+        else:
+            print("[EXISTS]  workflow_executions.thread_id")
+
+        # ── 9. conversation_memory table ─────────────────────────────
+        if not await _table_exists(conn, "conversation_memory"):
+            await conn.execute(text("""
+                CREATE TABLE conversation_memory (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    memory_key VARCHAR(255) NOT NULL,
+                    messages JSONB NOT NULL DEFAULT '[]'::jsonb,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE UNIQUE INDEX ix_conversation_memory_user_key
+                    ON conversation_memory(user_id, memory_key);
+            """))
+            print("[CREATED] conversation_memory")
+        else:
+            print("[EXISTS]  conversation_memory")
+
     print("\nAll migrations applied. Restart the server.")
 
 

@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Play, Square, Save, Loader2, ShieldCheck, Code,
-  Zap, ChevronLeft, Terminal,
+  Zap, ChevronLeft, Terminal, Settings,
 } from 'lucide-react';
 import { useWorkflowStore } from '../../hooks/useWorkflow';
 
 interface Props {
   onSave: () => void;
-  onRun: (input: string) => void;
+  onRun: (input: string, recursionLimit?: number) => void;
   onCancel: () => void;
   onValidate: () => void;
   onExport?: () => void;
@@ -19,11 +19,13 @@ export default function TopBar({ onSave, onRun, onCancel, onValidate, onExport }
   const { workflowName, setWorkflowName, isExecuting, workflowId } = useWorkflowStore();
   const [inputText, setInputText] = useState('');
   const [showInput, setShowInput] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [recursionLimit, setRecursionLimit] = useState(25);
 
   const handleRun = () => {
     if (!workflowId) return;
     if (showInput) {
-      onRun(inputText);
+      onRun(inputText, recursionLimit);
       setShowInput(false);
     } else {
       setShowInput(true);
@@ -102,6 +104,39 @@ export default function TopBar({ onSave, onRun, onCancel, onValidate, onExport }
         <Save size={14} />
         <span className="hidden lg:inline">Save</span>
       </button>
+
+      {/* Workflow Settings */}
+      <div className="relative">
+        <button
+          onClick={() => setShowSettings(!showSettings)}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-xs transition-colors"
+          title="Workflow Settings"
+        >
+          <Settings size={14} />
+          <span className="hidden lg:inline">Settings</span>
+        </button>
+        {showSettings && (
+          <div className="absolute right-0 top-full mt-1 w-64 bg-[#0f1320] border border-slate-800/60 rounded-lg shadow-xl z-50 p-3 space-y-3">
+            <div>
+              <label className="block text-[10px] text-slate-500 mb-1 font-medium uppercase tracking-wider">
+                Recursion Limit
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={1}
+                  max={100}
+                  value={recursionLimit}
+                  onChange={(e) => setRecursionLimit(parseInt(e.target.value))}
+                  className="flex-1 accent-indigo-500"
+                />
+                <span className="text-[11px] text-slate-400 w-8 text-right font-mono">{recursionLimit}</span>
+              </div>
+              <p className="text-[9px] text-slate-600 mt-1">Max iterations for cyclic workflows</p>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Divider */}
       <div className="w-px h-5 bg-slate-800 mx-0.5" />

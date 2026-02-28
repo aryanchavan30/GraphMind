@@ -3,7 +3,7 @@ import { useWorkflowStore } from '../../hooks/useWorkflow';
 import { CheckCircle, XCircle, Loader2, X } from 'lucide-react';
 
 export default function ExecutionPanel() {
-  const { executionOutput, isExecuting, nodes, setExecutionOutput, resetExecutionState } = useWorkflowStore();
+  const { executionOutput, isExecuting, nodes, streamingTokens, setExecutionOutput, resetExecutionState } = useWorkflowStore();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -59,6 +59,17 @@ export default function ExecutionPanel() {
             <span className="text-slate-400 truncate">{n.data.label}</span>
           </div>
         ))}
+
+        {/* Streaming tokens */}
+        {isExecuting && Object.keys(streamingTokens).length > 0 && (
+          <div className="mt-2 border-t border-slate-800/60 pt-2">
+            <p className="text-[9px] text-slate-500 mb-1 font-semibold uppercase tracking-wider">Streaming</p>
+            <pre className="text-[11px] text-slate-300 bg-slate-800/40 rounded-md p-2 whitespace-pre-wrap break-words max-h-28 overflow-auto font-mono dark-scroll">
+              {Object.values(streamingTokens).join('')}
+              <span className="inline-block w-1.5 h-3.5 bg-cyan-400 animate-pulse ml-0.5 align-middle" />
+            </pre>
+          </div>
+        )}
 
         {executionOutput && (
           <div className="mt-2 border-t border-slate-800/60 pt-2">

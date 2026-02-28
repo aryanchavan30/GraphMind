@@ -4,7 +4,7 @@ import { useSettingsStore } from '../hooks/useSettings';
 import { useAuthStore } from '../hooks/useAuth';
 import {
   ArrowLeft, Eye, EyeOff, Save, Key, Server, Database,
-  Search as SearchIcon, Zap, Loader2, Check,
+  Search as SearchIcon, Zap, Loader2, Check, Activity,
 } from 'lucide-react';
 
 interface FieldConfig {
@@ -34,6 +34,11 @@ const MYSQL_FIELDS: FieldConfig[] = [
   { key: 'mysql_user', label: 'User', placeholder: 'root' },
   { key: 'mysql_password', label: 'Password', placeholder: '', secret: true },
   { key: 'mysql_database', label: 'Database', placeholder: 'my_database' },
+];
+
+const OBSERVABILITY_FIELDS: FieldConfig[] = [
+  { key: 'langsmith_api_key', label: 'LangSmith API Key', placeholder: 'lsv2_...', secret: true },
+  { key: 'langsmith_project', label: 'Project Name', placeholder: 'graphmind' },
 ];
 
 export default function SettingsPage() {
@@ -172,6 +177,18 @@ export default function SettingsPage() {
               title="MySQL"
               description="Default connection for MySQL query nodes."
               fields={MYSQL_FIELDS}
+              form={form}
+              visibleKeys={visibleKeys}
+              onChange={handleChange}
+              onToggleVisible={toggleVisible}
+            />
+
+            {/* Observability */}
+            <SettingsSection
+              icon={<Activity size={18} />}
+              title="Observability"
+              description="Auto-trace all workflow executions to LangSmith when configured."
+              fields={OBSERVABILITY_FIELDS}
               form={form}
               visibleKeys={visibleKeys}
               onChange={handleChange}

@@ -29,6 +29,7 @@ interface WorkflowState {
   // Execution state
   isExecuting: boolean;
   executionOutput: Record<string, any> | null;
+  streamingTokens: Record<string, string>;
 
   // Actions
   setWorkflow: (id: string, name: string, nodes: Node<NodeData>[], edges: Edge[]) => void;
@@ -45,6 +46,7 @@ interface WorkflowState {
   resetExecutionState: () => void;
   setIsExecuting: (v: boolean) => void;
   setExecutionOutput: (output: Record<string, any> | null) => void;
+  appendToken: (nodeId: string, token: string) => void;
 }
 
 export const useWorkflowStore = create<WorkflowState>((set, get) => ({
@@ -56,6 +58,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   selectedNodeId: null,
   isExecuting: false,
   executionOutput: null,
+  streamingTokens: {},
 
   setWorkflow: (id, name, nodes, edges) => set({ workflowId: id, workflowName: name, nodes, edges }),
   setWorkflowName: (name) => set({ workflowName: name }),
@@ -99,8 +102,16 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
         data: { ...n.data, executionStatus: 'idle', executionOutput: undefined },
       })),
       executionOutput: null,
+      streamingTokens: {},
     }),
 
   setIsExecuting: (v) => set({ isExecuting: v }),
   setExecutionOutput: (output) => set({ executionOutput: output }),
+  appendToken: (nodeId, token) =>
+    set({
+      streamingTokens: {
+        ...get().streamingTokens,
+        [nodeId]: (get().streamingTokens[nodeId] ?? '') + token,
+      },
+    }),
 }));

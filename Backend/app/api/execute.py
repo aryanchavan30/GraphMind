@@ -82,6 +82,65 @@ async def rest_execute(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class ResumeRequest(BaseModel):
+    input: dict = {}
+
+
+@router.post("/api/execute/{workflow_id}/resume/{execution_id}")
+async def resume_execution(
+    workflow_id: str,
+    execution_id: str,
+    body: ResumeRequest,
+    user: User = Depends(get_current_user),
+):
+    """Resume a paused or failed execution from its checkpoint."""
+    async with async_session() as session:
+        wf = await session.get(Workflow, uuid.UUID(workflow_id))
+        if not wf or wf.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Workflow not found")
+
+        exec_record = await session.get(WorkflowExecution, uuid.UUID(execution_id))
+        if not exec_record or exec_record.workflow_id != wf.id:
+            raise HTTPException(status_code=404, detail="Execution not found")
+        if not exec_record.thread_id:
+            raise HTTPException(status_code=400, detail="Execution has no checkpoint thread")
+
+        graph_data = wf.graph_data
+        thread_id = exec_record.thread_id
+
+    try:
+        result = await asyncio.wait_for(
+            execute_workflow(
+                graph_data=graph_data,
+                user_input=body.input,
+                user_id=user.id,
+                thread_id=thread_id,
+            ),
+            timeout=EXECUTION_TIMEOUT,
+        )
+
+        async with async_session() as session:
+            exec_record = await session.get(WorkflowExecution, uuid.UUID(execution_id))
+            exec_record.status = "success"
+            exec_record.output_data = result
+            exec_record.completed_at = datetime.now(timezone.utc)
+            await session.commit()
+
+        return {
+            "execution_id": execution_id,
+            "status": "success",
+            "output": result,
+        }
+    except Exception as e:
+        async with async_session() as session:
+            exec_record = await session.get(WorkflowExecution, uuid.UUID(execution_id))
+            exec_record.status = "error"
+            exec_record.error_message = str(e)
+            exec_record.completed_at = datetime.now(timezone.utc)
+            await session.commit()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 async def _authenticate_ws(token: str) -> uuid.UUID:
     """Validate a JWT token for WebSocket connections. Returns user_id."""
     try:
@@ -120,10 +179,14 @@ async def ws_execute(websocket: WebSocket, workflow_id: str):
             msg = await websocket.receive_json()
             user_input = msg.get("input", {})
 
+            # Generate thread_id for checkpointing
+            thread_id = str(uuid.uuid4())
+
             # Create execution record
             execution = WorkflowExecution(
                 workflow_id=wf.id,
                 status="running",
+                thread_id=thread_id,
                 input_data=user_input,
                 started_at=datetime.now(timezone.utc),
             )
@@ -142,6 +205,12 @@ async def ws_execute(websocket: WebSocket, workflow_id: str):
         async def on_node_error(node_id: str, error: str):
             await websocket.send_json({"type": "node_error", "node_id": node_id, "error": error})
 
+        async def on_token(node_id: str, token: str):
+            await websocket.send_json({"type": "token", "node_id": node_id, "token": token})
+
+        # Parse optional recursion_limit from client message
+        recursion_limit = msg.get("recursion_limit", 25)
+
         # Execute
         try:
             result = await execute_workflow(
@@ -150,10 +219,18 @@ async def ws_execute(websocket: WebSocket, workflow_id: str):
                 on_node_start=on_node_start,
                 on_node_complete=on_node_complete,
                 on_node_error=on_node_error,
+                on_token=on_token,
                 user_id=user_id,
+                recursion_limit=recursion_limit,
+                thread_id=thread_id,
             )
 
-            await websocket.send_json({"type": "execution_complete", "output": result})
+            await websocket.send_json({
+                "type": "execution_complete",
+                "output": result,
+                "thread_id": thread_id,
+                "execution_id": str(execution_id),
+            })
 
             async with async_session() as session:
                 exec_record = await session.get(WorkflowExecution, execution_id)

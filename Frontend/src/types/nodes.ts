@@ -6,7 +6,7 @@ export interface PortDefinition {
 export interface FieldDefinition {
   key: string;
   label: string;
-  type: 'text' | 'textarea' | 'select' | 'range' | 'number' | 'file' | 'dynamic_list';
+  type: 'text' | 'textarea' | 'select' | 'range' | 'number' | 'file' | 'dynamic_list' | 'json' | 'code';
   default?: any;
   options?: string[];
   min?: number;

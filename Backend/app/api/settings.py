@@ -10,7 +10,7 @@ from app.auth.dependencies import get_current_user
 router = APIRouter()
 
 # Keys that should be masked when returned to the client
-_MASKED_KEYS = {"openai_api_key", "groq_api_key", "tavily_api_key", "mysql_password", "postgres_connection_string"}
+_MASKED_KEYS = {"openai_api_key", "groq_api_key", "tavily_api_key", "mysql_password", "postgres_connection_string", "langsmith_api_key"}
 
 
 def _mask(value: str) -> str:
